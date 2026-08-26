@@ -1,0 +1,49 @@
+version: '3.9'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mydocker-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TRIVY_SERVER_URL=http://trivy-scanner:4954
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mydocker-frontend
+    depends_on:
+      - backend
+    command: npm run dev -- --host 0.0.0.0 --port 5174 --strictPort
+    ports:
+      - "5174:5174"
+    environment:
+      - VITE_API_TARGET=http://backend:8000
+      - CHOKIDAR_USEPOLLING=true
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+
+  trivy-scanner:
+    image: aquasec/trivy:latest
+    container_name: trivy_scanner
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - trivy_cache:/root/.cache/
+    ports:
+      - "4954:4954"
+    command: server --listen 0.0.0.0:4954
+
+volumes:
+  trivy_cache:
